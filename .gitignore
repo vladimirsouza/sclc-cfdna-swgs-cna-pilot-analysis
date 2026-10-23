@@ -1,0 +1,16 @@
+# Raw sequencing data
+data/fastq/
+data/tmp/
+*.fastq
+*.fastq.gz
+*.fq
+*.fq.gz
+*.sra
+
+# Large SAMURAI outputs
+samurai_output/
+pipeline_info/
+*.bam
+*.bai
+*.cram
+*.crai
