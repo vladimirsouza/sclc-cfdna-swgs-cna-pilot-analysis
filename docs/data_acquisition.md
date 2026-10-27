@@ -25,7 +25,7 @@ The same eight runs are listed once each in data/SRR_Acc_List.txt. Their metadat
 
 Install the NCBI SRA Toolkit, which provides prefetch and fasterq-dump, and pigz for FASTQ compression and integrity checks. Confirm that these commands are available in your shell before downloading.
 
-The instructions below assume this pilot directory is located at pilot_analysis/ inside the larger sclc-cfdna-swgs-cna working repository. Run the commands from the root of that parent repository so the paths match the samplesheet and run script.
+Clone this repository and run the commands from its root directory. The samplesheet, launcher, and commands use paths relative to this root.
 
 ## Download and prepare the FASTQ files
 
@@ -34,7 +34,7 @@ From the parent repository root, run:
 ~~~bash
 set -euo pipefail
 
-DATA_DIR="pilot_analysis/data"
+DATA_DIR="data"
 FASTQ_DIR="$DATA_DIR/fastq"
 TMP_DIR="$DATA_DIR/tmp"
 
