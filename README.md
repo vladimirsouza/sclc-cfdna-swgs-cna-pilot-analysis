@@ -31,9 +31,9 @@ SAMURAI is retrieved by Nextflow from its upstream repository; its pipeline sour
 
 ## Repository layout and execution
 
-This pilot directory is used as pilot_analysis/ within the larger sclc-cfdna-swgs-cna working repository. The samplesheet and run script use paths relative to that parent working directory. Follow the instructions in docs/data_acquisition.md and docs/running_samurai.md when setting up or running the analysis.
+Clone this repository and use its root as the working directory. The launcher, samplesheet, and acquisition instructions resolve project paths from this repository root. Before running SAMURAI, download the FASTQ files into data/fastq/ as described in docs/data_acquisition.md. The expected analysis output is samurai_output/.
 
-The expected analysis output is pilot_analysis/samurai_output/. Large FASTQ, SRA, BAM, and pipeline output files are excluded by .gitignore.
+Large FASTQ, SRA, BAM, and pipeline output files are excluded by .gitignore. The GitHub Actions workflow validates repository paths and consistency between the samplesheet and accession metadata; it does not download sequencing data or run the resource-intensive SAMURAI pipeline.
 
 ## Data source
 
