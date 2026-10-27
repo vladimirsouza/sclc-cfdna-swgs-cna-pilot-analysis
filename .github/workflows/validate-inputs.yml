@@ -1,0 +1,21 @@
+name: Validate repository paths
+
+on:
+  push:
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Check launcher syntax
+        run: bash -n scripts/run_samurai.sh
+
+      - name: Validate repository paths and sample metadata
+        run: python3 scripts/validate_inputs.py
