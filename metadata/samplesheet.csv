@@ -3,4 +3,7 @@ CATS-008_T0,pilot_analysis/data/fastq/SRR33483269.fastq.gz,tumor
 CATS-008_T1,pilot_analysis/data/fastq/SRR33483268.fastq.gz,tumor
 CATS-008_T2,pilot_analysis/data/fastq/SRR33483267.fastq.gz,tumor
 CATS-008_T3,pilot_analysis/data/fastq/SRR33483266.fastq.gz,tumor
+CATS-023_t0,pilot_analysis/data/fastq/SRR33483288.fastq.gz,tumor
+CATS-023_t1,pilot_analysis/data/fastq/SRR33483287.fastq.gz,tumor
+CATS-023_t2,pilot_analysis/data/fastq/SRR33483286.fastq.gz,tumor
 CATS-023_t3,pilot_analysis/data/fastq/SRR33483285.fastq.gz,tumor
