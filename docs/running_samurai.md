@@ -2,14 +2,9 @@
 
 ## Introduction
 
-This document records a pilot run of the SAMURAI pipeline using four longitudinal cfDNA shallow whole-genome sequencing (sWGS) samples from patient CATS-008 in the CATS/ML43257 extensive-stage small-cell lung cancer (SCLC) study (BioProject PRJNA1260986):
+This document records a pilot run of the SAMURAI pipeline using eight longitudinal cfDNA shallow whole-genome sequencing (sWGS) samples from two patients, CATS-008 and CATS-023, in the CATS/ML43257 extensive-stage small-cell lung cancer (SCLC) study (BioProject PRJNA1260986). Each patient has samples from baseline (T0), after treatment cycles 1 and 2 (T1 and T2), and disease progression (T3). The eight samples were included together in one SAMURAI run.
 
-- **SRR33483269**: baseline (T0)
-- **SRR33483268**: after cycle 1 (T1)
-- **SRR33483267**: after cycle 2 (T2)
-- **SRR33483266**: disease progression (T3)
-
-The purpose of this pilot is to test the SAMURAI workflow, verify input preparation and execution settings, examine the generated output files, and identify potential problems before analyzing the complete dataset.
+The purpose of this pilot is to test SAMURAI with multiple patients, verify input preparation and execution settings, examine the generated output files, and identify potential problems before analyzing the complete dataset.
 
 ## Software and pipeline version
 
@@ -32,11 +27,20 @@ pilot_analysis/samurai_output/pipeline_info/nf-hrsc_software_mqc_versions.yml
 
 ## Input samples
 
-The SAMURAI samplesheet is stored at [pilot_analysis/metadata/samplesheet.csv](../metadata/samplesheet.csv).
+The SAMURAI samplesheet is stored at [pilot_analysis/metadata/samplesheet.csv](../metadata/samplesheet.csv). It contains four time points for each of two patients:
 
-The sequencing libraries are single-end. The `sample` identifiers encode the longitudinal timepoint so that the resulting SAMURAI outputs can be associated with baseline (T0), post-cycle 1 (T1), post-cycle 2 (T2), and progression (T3) samples.
+| Patient | Time point | Samplesheet ID | SRA run |
+|---|---|---|---|
+| CATS-008 | T0 (baseline) | `CATS-008_T0` | `SRR33483269` |
+| CATS-008 | T1 (after cycle 1) | `CATS-008_T1` | `SRR33483268` |
+| CATS-008 | T2 (after cycle 2) | `CATS-008_T2` | `SRR33483267` |
+| CATS-008 | T3 (progression) | `CATS-008_T3` | `SRR33483266` |
+| CATS-023 | T0 (baseline) | `CATS-023_t0` | `SRR33483288` |
+| CATS-023 | T1 (after cycle 1) | `CATS-023_t1` | `SRR33483287` |
+| CATS-023 | T2 (after cycle 2) | `CATS-023_t2` | `SRR33483286` |
+| CATS-023 | T3 (progression) | `CATS-023_t3` | `SRR33483285` |
 
-Additional biological metadata, including explicit patient and timepoint fields, will be maintained separately for downstream longitudinal analyses rather than added to the SAMURAI samplesheet.
+All eight sequencing libraries are single-end. The `sample` identifiers encode patient and time point; explicit biological metadata will remain separate for downstream longitudinal analyses. The eight samples were processed together in one completed SAMURAI run.
 
 ## SAMURAI analysis configuration
 
@@ -54,7 +58,7 @@ There is additional supporting evidence for using the bundled PoN: a 2024 assay-
 
 ### Reference genome
 
-I chose genome = 'GATK_GRCh38' instead of SAMURAI’s default genome = 'hg38' because the bundled ichorCNA resources are more directly compatible with the Broad/GATK GRCh38 reference. In particular, the ichorCNA mappability track was generated from Homo_sapiens_assembly38.fasta, and I confirmed experimentally that the bundled gc_hg38_500kb.wig is identical to a GC track generated from SAMURAI’s GATK_GRCh38 FASTA (see [docs/test_gc_reference.md](../../docs/test_gc_reference.md)).
+I chose genome = 'GATK_GRCh38' instead of SAMURAI's default genome = 'hg38' because the bundled ichorCNA resources are more directly compatible with the Broad/GATK GRCh38 reference. In particular, the ichorCNA mappability track was generated from Homo_sapiens_assembly38.fasta, and I confirmed experimentally that the bundled gc_hg38_500kb.wig is identical to a GC track generated from SAMURAI's GATK_GRCh38 FASTA (see [docs/test_gc_reference.md](../../docs/test_gc_reference.md)).
 
 ### Aligner
 
@@ -76,7 +80,7 @@ GISTIC is disabled for this pilot:
 run_gistic = false
 ```
 
-The pilot contains four longitudinal samples from one patient and is intended to test and describe per-sample CNA profiles over time, not to identify recurrent CNA regions across a cohort.
+The pilot contains eight longitudinal samples from two patients and is intended to test the multi-patient workflow and describe per-sample CNA profiles over time, not to identify recurrent CNA regions across a cohort.
 
 ### Pipeline-specific metric overrides
 
@@ -101,17 +105,12 @@ The SAMURAI command is stored in [pilot_analysis/scripts/run_samurai.sh](../scri
 
 The `-r v1.5.0` option pins the analysis to the SAMURAI v1.5.0 release rather than the changing default branch.
 
-Nextflow’s Java heap is limited to 1 GB to prevent the workflow coordinator from competing unnecessarily with memory-intensive analysis tasks on the laptop.
+Nextflow's Java heap is limited to 1 GB to prevent the workflow coordinator from competing unnecessarily with memory-intensive analysis tasks on the laptop.
 
 The two custom configuration files separate scientific analysis parameters from machine-specific resource settings:
 
-```text
-samurai.config
-    └── genome, aligner, CNA caller, bin size, ichorCNA references
-
-my_laptop.config
-    └── executor, CPU and memory limits, BWA-MEM2 resources, concurrency
-```
+- `samurai.config`: genome, aligner, CNA caller, bin size, and ichorCNA references
+- `my_laptop.config`: executor, CPU and memory limits, BWA-MEM2 resources, and concurrency
 
 ## Running the pilot
 
@@ -142,11 +141,8 @@ NXF_SYNTAX_PARSER=v1
 
 A frozen source snapshot of SAMURAI v1.5.0 and its SHA-256 checksum are also retained in:
 
-```text
-software/
-├── samurai-v1.5.0.tar.gz
-└── samurai-v1.5.0.sha256
-```
+- `software/samurai-v1.5.0.tar.gz`
+- `software/samurai-v1.5.0.sha256`
 
 This preserves the exact SAMURAI source used for the analysis independently of future changes to the upstream GitHub repository.
 
@@ -154,14 +150,14 @@ This preserves the exact SAMURAI source used for the analysis independently of f
 
 This pilot is intended to:
 
-1. confirm that the four single-end cfDNA sWGS FASTQ files can be processed successfully;
-2. verify alignment, BAM processing, read counting, and ichorCNA execution;
-3. inspect tumor-fraction and CNA outputs;
+1. confirm that all eight single-end cfDNA sWGS FASTQ files from two patients can be processed together;
+2. verify alignment, BAM processing, read counting, and ichorCNA execution across the samples;
+3. inspect tumor-fraction and CNA outputs, including longitudinal profiles for each patient;
 4. document the generated files and their relationships;
 5. evaluate computational resource requirements on the local laptop; and
 6. identify configuration or data-quality problems before running the complete cohort.
 
-No biological conclusions regarding longitudinal CNA evolution or treatment resistance will be drawn from this single-patient pilot.
+This two-patient pilot is intended for workflow validation and descriptive inspection. It is too small for robust biological conclusions or cohort-level claims about longitudinal CNA evolution or treatment resistance.
 
 ## References
 
