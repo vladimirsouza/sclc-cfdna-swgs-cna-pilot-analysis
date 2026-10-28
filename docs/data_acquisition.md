@@ -29,7 +29,7 @@ Clone this repository and run the commands from its root directory. The samplesh
 
 ## Download and prepare the FASTQ files
 
-From the parent repository root, run:
+From the repository root, run:
 
 ~~~bash
 set -euo pipefail
