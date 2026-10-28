@@ -1,4 +1,4 @@
-name: Validate repository paths
+name: Validate repository
 
 on:
   push:
