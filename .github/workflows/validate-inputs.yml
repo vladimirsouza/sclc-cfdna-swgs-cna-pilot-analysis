@@ -19,3 +19,14 @@ jobs:
 
       - name: Validate repository paths and sample metadata
         run: python3 scripts/validate_inputs.py
+
+      - name: Install ShellCheck
+        run: |
+          sudo apt-get update
+          sudo apt-get install --yes shellcheck
+
+      - name: Lint Bash scripts
+        run: shellcheck scripts/run_samurai.sh
+
+      - name: Check local Markdown links
+        run: python3 scripts/validate_docs.py
