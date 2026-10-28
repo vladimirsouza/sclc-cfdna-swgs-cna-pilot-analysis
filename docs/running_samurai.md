@@ -22,12 +22,12 @@ The principal software environment used for the pilot is:
 Exact software versions reported by the completed run will be retained for reproducibility, including:
 
 ```text
-pilot_analysis/samurai_output/pipeline_info/nf-hrsc_software_mqc_versions.yml
+samurai_output/pipeline_info/nf-hrsc_software_mqc_versions.yml
 ```
 
 ## Input samples
 
-The SAMURAI samplesheet is stored at [pilot_analysis/metadata/samplesheet.csv](../metadata/samplesheet.csv). It contains four time points for each of two patients:
+The SAMURAI samplesheet is stored at [metadata/samplesheet.csv](../metadata/samplesheet.csv). It contains four time points for each of two patients:
 
 | Patient | Time point | Samplesheet ID | SRA run |
 |---|---|---|---|
@@ -44,7 +44,7 @@ All eight sequencing libraries are single-end. The `sample` identifiers encode p
 
 ## SAMURAI analysis configuration
 
-Analysis parameters are stored in [pilot_analysis/config/samurai.config](../config/samurai.config).
+Analysis parameters are stored in [config/samurai.config](../config/samurai.config).
 
 The analysis uses SAMURAI v1.5.0's bundled ichorCNA panel of normals (PoN) and reference annotation files. The selected PoN is `HD_ULP_PoN_hg38_500kb_median_normAutosome_median.rds`, used with its hg38 500-kb GC and mappability tracks.
 
@@ -93,7 +93,7 @@ The overrides target the fully qualified SAMURAI v1.5.0 processes `DINCALCILAB_S
 
 ## Local execution configuration
 
-Laptop-specific resource limits are stored separately in [`pilot_analysis/config/my_laptop.config`](../config/my_laptop.config).
+Laptop-specific resource limits are stored separately in [`config/my_laptop.config`](../config/my_laptop.config).
 
 Because the pilot is being run on a personal laptop, general process resources are limited to 8 CPUs and 13 GB of RAM. BWA-MEM2 is assigned 1 CPU and 13 GB of RAM. Concurrency is restricted to one task at a time to reduce memory pressure and lower the risk of the operating system terminating the run.
 
@@ -101,7 +101,7 @@ These settings control computational resources only and do not alter the scienti
 
 ## Execution script
 
-The SAMURAI command is stored in [pilot_analysis/scripts/run_samurai.sh](../scripts/run_samurai.sh)
+The SAMURAI command is stored in [scripts/run_samurai.sh](../scripts/run_samurai.sh)
 
 The `-r v1.5.0` option pins the analysis to the SAMURAI v1.5.0 release rather than the changing default branch.
 
@@ -119,13 +119,13 @@ From the root of the `sclc-cfdna-swgs-cna` repository:
 ```bash
 cd ~/Documents/repos/sclc-cfdna-swgs-cna
 
-./pilot_analysis/scripts/run_samurai.sh
+./scripts/run_samurai.sh
 ```
 
 The expected output directory is:
 
 ```text
-pilot_analysis/samurai_output/
+samurai_output/
 ```
 
 ## Reproducibility
