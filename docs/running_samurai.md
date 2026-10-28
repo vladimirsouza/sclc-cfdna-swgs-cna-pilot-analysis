@@ -58,7 +58,7 @@ There is additional supporting evidence for using the bundled PoN: a 2024 assay-
 
 ### Reference genome
 
-I chose genome = 'GATK_GRCh38' instead of SAMURAI's default genome = 'hg38' because the bundled ichorCNA resources are more directly compatible with the Broad/GATK GRCh38 reference. In particular, the ichorCNA mappability track was generated from Homo_sapiens_assembly38.fasta, and I confirmed experimentally that the bundled gc_hg38_500kb.wig is identical to a GC track generated from SAMURAI's GATK_GRCh38 FASTA (see [docs/test_gc_reference.md](../../docs/test_gc_reference.md)).
+I chose genome = 'GATK_GRCh38' instead of SAMURAI's default genome = 'hg38' because the bundled ichorCNA resources are more directly compatible with the Broad/GATK GRCh38 reference. In particular, the ichorCNA mappability track was generated from Homo_sapiens_assembly38.fasta, and I confirmed experimentally that the bundled gc_hg38_500kb.wig is identical to a GC track generated from SAMURAI's GATK_GRCh38 FASTA. The supporting comparison notes are not included in this repository.
 
 ### Aligner
 
@@ -139,12 +139,7 @@ Nextflow 26.04.6
 NXF_SYNTAX_PARSER=v1
 ```
 
-A frozen source snapshot of SAMURAI v1.5.0 and its SHA-256 checksum are also retained in:
-
-- `software/samurai-v1.5.0.tar.gz`
-- `software/samurai-v1.5.0.sha256`
-
-This preserves the exact SAMURAI source used for the analysis independently of future changes to the upstream GitHub repository.
+The SAMURAI source is retrieved by Nextflow from the upstream repository. A source archive and checksum from the completed run are not included in this repository; the release and commit above identify the version used.
 
 ## Scope of the pilot
 
