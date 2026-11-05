@@ -1,10 +1,9 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-REPO_ROOT="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.." && pwd)"
-cd "$REPO_ROOT"
+PILOT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 
-mkdir -p pipeline_info
+mkdir -p "${PILOT_DIR}/pipeline_info"
 
 RUN_TIMESTAMP=$(date '+%Y-%m-%d_%H-%M-%S')
 
@@ -13,12 +12,12 @@ export NXF_OPTS='-Xms256m -Xmx1g'
 
 NXF_SYNTAX_PARSER=v1 nextflow run dincalcilab/samurai \
     -r v1.5.0 \
-    --input metadata/samplesheet.csv \
-    --outdir samurai_output \
+    --input "${PILOT_DIR}/metadata/samplesheet.csv" \
+    --outdir "${PILOT_DIR}/samurai_output" \
     -profile docker \
-    -c config/samurai.config \
-    -c config/my_laptop.config \
-    -with-dag "pipeline_info/dag_${RUN_TIMESTAMP}.html" \
-    -with-report "pipeline_info/report_${RUN_TIMESTAMP}.html" \
-    -with-timeline "pipeline_info/timeline_${RUN_TIMESTAMP}.html" \
+    -c "${PILOT_DIR}/config/samurai.config" \
+    -c "${PILOT_DIR}/config/my_laptop.config" \
+    -with-dag "${PILOT_DIR}/pipeline_info/dag_${RUN_TIMESTAMP}.html" \
+    -with-report "${PILOT_DIR}/pipeline_info/report_${RUN_TIMESTAMP}.html" \
+    -with-timeline "${PILOT_DIR}/pipeline_info/timeline_${RUN_TIMESTAMP}.html" \
     -resume
