@@ -74,22 +74,24 @@ A 500-kb bin size was the default in contemporaneous SAMURAI v1.0.x configuratio
 
 ### GISTIC
 
-GISTIC is disabled for this pilot:
+GISTIC is enabled for workflow testing:
 
 ```nextflow
-run_gistic = false
+run_gistic = true
+gistic_broad_analysis = true
 ```
 
-The pilot contains eight longitudinal samples from two patients and is intended to test the multi-patient workflow and describe per-sample CNA profiles over time, not to identify recurrent CNA regions across a cohort.
+Broad analysis is enabled because SAMURAI v1.5.0's assembly step requests both focal and broad lesion tables. The pilot's two patients are too few for reliable recurrence claims, so these GISTIC outputs are for workflow testing only. For recurrence analysis, run GISTIC separately by time point in both the pilot and complete analysis so each patient contributes at most one sample per run.
 
-### Pipeline-specific metric overrides
+### Pipeline-specific overrides
 
-Two process-level overrides are included in `samurai.config`:
+SAMURAI v1.5.0 assigns `ext.when` directly from the default values of `compute_cinmetrics` and `run_gistic`, so those process gates can remain false even when the project-specific configuration sets the parameters to true. The `config/samurai.config` file uses closures (`ext.when = { params.compute_cinmetrics }` and `ext.when = { params.run_gistic }`) so each process checks the configured parameter value when it is evaluated.
 
-- **CINmetrics:** The first run reported `compute_cinmetrics = true`, but `COMPUTE_CINMETRICS` had no trace entry and produced no output. The config now explicitly enables this process with `ext.when = true`. This produces supplementary summary scores from the ichorCNA segmentation; it does not change CNA calls.
+- **CINmetrics:** A closure-based `ext.when` override is applied to `COMPUTE_CINMETRICS`.
+- **GISTIC:** Closure overrides are also applied to `GISTIC2`, `ASSEMBLE_GISTIC_OUTPUT`, and `MAFTOOLS`.
 - **Picard WGS coverage metrics:** The CATS libraries are single-end, but Picard `CollectWgsMetrics` defaults to excluding unpaired reads. The config passes `--COUNT_UNPAIRED true` so coverage metrics such as `MEAN_COVERAGE` and `PCT_1X` count these reads. This affects QC reporting, not CNA calling. The updated metrics should be checked after rerunning.
 
-The overrides target the fully qualified SAMURAI v1.5.0 processes `DINCALCILAB_SAMURAI:SAMURAI:COMPUTE_CINMETRICS` and `DINCALCILAB_SAMURAI:SAMURAI:BAM_QC_PICARD:PICARD_COLLECTWGSMETRICS`, respectively.
+The overrides target the fully qualified SAMURAI v1.5.0 processes `DINCALCILAB_SAMURAI:SAMURAI:COMPUTE_CINMETRICS`, `DINCALCILAB_SAMURAI:SAMURAI:RUN_GISTIC:GISTIC2`, `DINCALCILAB_SAMURAI:SAMURAI:RUN_GISTIC:ASSEMBLE_GISTIC_OUTPUT`, `DINCALCILAB_SAMURAI:SAMURAI:RUN_GISTIC:MAFTOOLS`, and `DINCALCILAB_SAMURAI:SAMURAI:BAM_QC_PICARD:PICARD_COLLECTWGSMETRICS`.
 
 ## Local execution configuration
 
