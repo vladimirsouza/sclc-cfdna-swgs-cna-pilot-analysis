@@ -81,7 +81,7 @@ run_gistic = true
 gistic_broad_analysis = true
 ```
 
-Broad analysis is enabled because SAMURAI v1.5.0's assembly step requests both focal and broad lesion tables. The pilot's two patients are too few for reliable recurrence claims, so these GISTIC outputs are for workflow testing only. For recurrence analysis, run GISTIC separately by time point in both the pilot and complete analysis so each patient contributes at most one sample per run.
+Broad-event analysis is enabled by gistic_broad_analysis = true to examine broad chromosome-level CNAs alongside focal recurrent CNAs. With only two patients, the pilot's GISTIC results are for workflow testing and cannot support reliable recurrence claims. Run GISTIC separately for each time point in both the pilot and complete analysis, so each patient contributes at most one sample per run.
 
 ### Pipeline-specific overrides
 
