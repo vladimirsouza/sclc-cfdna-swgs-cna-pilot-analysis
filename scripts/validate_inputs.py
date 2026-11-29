@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Check repository-relative SAMURAI input paths and sample metadata consistency."""
+"""Check SAMURAI launch-relative input paths and sample metadata consistency."""
 
 import csv
 import sys
@@ -42,6 +42,7 @@ if any(not sample_id for sample_id in sample_ids):
 if len(sample_ids) != len(set(sample_ids)):
     fail("The samplesheet contains duplicate sample IDs")
 
+fastq_directory = ROOT / "data" / "fastq"
 sample_accessions = []
 for line_number, row in enumerate(rows, start=2):
     fastq_value = row["fastq_1"].strip()
@@ -51,12 +52,15 @@ for line_number, row in enumerate(rows, start=2):
     fastq_path = Path(fastq_value)
     if fastq_path.is_absolute():
         fail(f"Samplesheet line {line_number} uses an absolute FASTQ path: {fastq_value}")
-    if fastq_path.parts[:2] != ("data", "fastq"):
-        fail(f"Samplesheet line {line_number} must point under data/fastq/: {fastq_value}")
+    if fastq_path.parts[:3] != ("pilot_analysis", "data", "fastq"):
+        fail(f"Samplesheet line {line_number} must start with pilot_analysis/data/fastq/: {fastq_value}")
+
+    # The launch path uses pilot_analysis even if the checkout has a different name.
+    repository_path = fastq_path.relative_to("pilot_analysis")
     try:
-        (ROOT / fastq_path).resolve().relative_to(ROOT.resolve())
+        (ROOT / repository_path).resolve().relative_to(fastq_directory)
     except ValueError:
-        fail(f"Samplesheet line {line_number} points outside the repository: {fastq_value}")
+        fail(f"Samplesheet line {line_number} points outside data/fastq/: {fastq_value}")
 
     filename = fastq_path.name
     suffix = ".fastq.gz"
