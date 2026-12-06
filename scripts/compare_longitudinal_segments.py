@@ -205,8 +205,6 @@ def write_patient_intervals(
 
             for left, right in zip(ordered_boundaries, ordered_boundaries[1:]):
                 interval_start, interval_end = left, right - 1
-                if interval_end < interval_start:
-                    continue
 
                 record: dict[str, Any] = {
                     "patient": patient,
