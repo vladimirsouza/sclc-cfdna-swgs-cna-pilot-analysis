@@ -15,5 +15,12 @@ pipeline_info/
 *.cram
 *.crai
 
+# Nextflow files and directories
+.nextflow*
+work/
+
+# Python bytecode cache
+__pycache__/
+
 # my personal files
 personal_files/

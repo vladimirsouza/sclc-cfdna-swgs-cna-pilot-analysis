@@ -49,18 +49,29 @@ nextflow run compare_segments.nf \
 
 The workflow writes one harmonized TSV per patient. `interval_num_mark` counts bin positions in
 the shared interval. Each sample's `interval_usable_bins` counts bins with finite `logR`.
-`source_num_mark` retains the original ichorCNA segment count.
+`interval_median_logR` summarizes those values and is `NA` when there are none. Use the
+median to assess the local signal alongside the usable-bin count. The usable fraction can
+be calculated as `interval_usable_bins / interval_num_mark`.
 
-Preflight validation runs by default and writes `validation.json` to the output directory.
-It lists the checks passed, the bin width, and bin counts per sample. Use
-`--validate_inputs false` to skip that report. Keep Nextflow's cache and work directory to reuse
-the validation task with `-resume`.
+Each row retains the original and corrected ichorCNA calls and copy numbers, with
+`segment_start`, `segment_end`, and `segment_num_mark` describing the source segment.
+The corrected calls are used for comparison. The interval median is a QC measurement.
+
+Nextflow requires successful input validation before comparing samples.
+The dedicated validator writes `validation.json` with the checks passed, the verified bin
+width, and counts for each sample. Keep Nextflow's cache and work directory to reuse the
+report with `-resume` when the validation inputs and code match.
 
 With no sample sheet, the workflow uses the eight pilot samples. For another cohort, supply
 `--sample_sheet` with a TSV containing `patient_id`, `sample_id`, and `time_point`.
 List each patient's samples in chronological order and name the ichorCNA files
 `<sample_id>.seg.txt` and `<sample_id>.cna.seg`. If `--bin_size_bp` is omitted, the script infers
 the width from the bin-level files and checks that the coordinates share a common grid.
+
+For a standalone report, run `python3 scripts/validate_longitudinal_inputs.py` with
+`--input-dir` and `--validation-report`. A standalone comparison with
+`python3 scripts/compare_longitudinal_segments.py --input-dir samurai_output/ichorcna --output-dir results`
+validates the inputs once before comparing them.
 
 ## Data source
 

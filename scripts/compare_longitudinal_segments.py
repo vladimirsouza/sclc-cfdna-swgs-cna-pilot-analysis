@@ -1,16 +1,5 @@
 #!/usr/bin/env python3
-"""Create shared genomic intervals for a longitudinal segment comparison.
-
-The comparison uses existing per-sample ichorCNA ``.seg.txt`` and ``.cna.seg`` files.
-
-The script uses the corrected segment state (Corrected_Copy_Number and
-Corrected_Call), while retaining the original copy.number and call columns.
-Intervals without a segment record in a sample are reported explicitly as
-NO_SEGMENT_RECORD; they are never converted to NEUT.
-interval_num_mark counts bin positions in the shared interval.
-Each sample's interval_usable_bins counts bins with finite logR.
-Each sample's source_num_mark is copied from its original segment.
-"""
+"""Compare ichorCNA segment calls and local logR across shared intervals."""
 
 from __future__ import annotations
 
@@ -20,180 +9,27 @@ import json
 import sys
 from bisect import bisect_left, bisect_right
 from itertools import pairwise
-from math import isfinite
+from operator import itemgetter
 from pathlib import Path
+from statistics import median
 from typing import Any
 
-# The pilot contains these eight samples. Keep their order chronological so
-# the output columns are easy to read from T0 through T3.
-# The CATS-023 IDs use lowercase "t" in the files, so preserve their exact IDs.
-SAMPLES_BY_PATIENT = {
-    "CATS-008": ["CATS-008_T0", "CATS-008_T1", "CATS-008_T2", "CATS-008_T3"],
-    "CATS-023": ["CATS-023_t0", "CATS-023_t1", "CATS-023_t2", "CATS-023_t3"],
-}
+if __package__:
+    from .ichorcna_inputs import read_sample_tables
+    from .validate_longitudinal_inputs import validate_inputs
+else:
+    from ichorcna_inputs import read_sample_tables
+    from validate_longitudinal_inputs import validate_inputs
 
-# These columns are required to compare corrected segment states and retain
-# the original state and signal for review.
-REQUIRED_COLUMNS = {
-    "ID",
-    "chrom",
-    "start",
-    "end",
-    "num.mark",
-    "seg.median.logR",
-    "copy.number",
-    "call",
-    "Corrected_Copy_Number",
-    "Corrected_Call",
-}
-
-# Map each input column to a clear sample-specific output column name.
-# Both original and corrected calls/states are kept for side-by-side review.
 SAMPLE_FIELDS = (
+    ("start", "segment_start"),
+    ("end", "segment_end"),
     ("copy.number", "copy_number"),
     ("call", "call"),
     ("Corrected_Copy_Number", "corrected_copy_number"),
     ("Corrected_Call", "corrected_call"),
-    ("seg.median.logR", "segment_median_logR"),
-    ("num.mark", "source_num_mark"),
+    ("num.mark", "segment_num_mark"),
 )
-
-
-def fail(message: str) -> None:
-    raise ValueError(message)
-
-
-def parse_int(value: str, label: str, path: Path, line_number: int) -> int:
-    try:
-        return int(value)
-    except (TypeError, ValueError) as exc:
-        raise ValueError(f"{path}:{line_number}: {label} must be an integer: {value!r}") from exc
-
-
-def read_segments(path: Path, expected_sample: str) -> list[dict[str, Any]]:
-    """Read one sample's segment table and check its basic structure."""
-    if not path.is_file():
-        fail(f"Missing segment file: {path}")
-
-    with path.open(newline="", encoding="utf-8") as handle:
-        reader = csv.DictReader(handle, delimiter="\t")
-        columns = set(reader.fieldnames or [])
-        missing = sorted(REQUIRED_COLUMNS - columns)
-        if missing:
-            fail(f"{path}: missing required columns: {', '.join(missing)}")
-
-        segments = []
-        for line_number, row in enumerate(reader, start=2):
-            if any(row[column] is None for column in REQUIRED_COLUMNS):
-                fail(f"{path}:{line_number}: incomplete segment row")
-            # The sample ID inside the file must agree with the file expected
-            # from its name. This prevents accidentally mixing samples.
-            sample_id = row["ID"].strip()
-            if sample_id != expected_sample:
-                fail(
-                    f"{path}:{line_number}: ID {sample_id!r} does not match "
-                    f"expected sample {expected_sample!r}"
-                )
-
-            chrom = row["chrom"].strip()
-            if not chrom:
-                fail(f"{path}:{line_number}: chromosome is empty")
-
-            # ichorCNA coordinates here are treated as 1-based, closed
-            # intervals: both start and end bases are included.
-            start = parse_int(row["start"], "start", path, line_number)
-            end = parse_int(row["end"], "end", path, line_number)
-            if start < 1 or end < start:
-                fail(f"{path}:{line_number}: invalid 1-based closed interval {start}-{end}")
-
-            # The corrected state is the primary state for this comparison,
-            # as specified in project_description_v6.1. Original fields are
-            # retained below so any correction can be reviewed.
-            corrected_copy_number = parse_int(
-                row["Corrected_Copy_Number"], "Corrected_Copy_Number", path, line_number
-            )
-            if not row["Corrected_Call"].strip():
-                fail(f"{path}:{line_number}: Corrected_Call is empty")
-
-            segments.append(
-                {
-                    "chrom": chrom,
-                    "start": start,
-                    "end": end,
-                    "copy.number": row["copy.number"].strip(),
-                    "call": row["call"].strip(),
-                    "Corrected_Copy_Number": corrected_copy_number,
-                    "Corrected_Call": row["Corrected_Call"].strip(),
-                    "seg.median.logR": row["seg.median.logR"].strip(),
-                    "num.mark": row["num.mark"].strip(),
-                }
-            )
-
-    if not segments:
-        fail(f"{path}: no segment records")
-
-    # Sort by genomic coordinates, never by the original row number.
-    segments.sort(key=lambda segment: (segment["chrom"], segment["start"], segment["end"]))
-    previous_by_chrom: dict[str, dict[str, Any]] = {}
-    for segment in segments:
-        previous = previous_by_chrom.get(segment["chrom"])
-        # Overlaps would make it ambiguous which state belongs to a shared
-        # interval, so stop rather than choose one silently. Gaps are allowed.
-        if previous and segment["start"] <= previous["end"]:
-            fail(
-                f"{path}: overlapping segments on {segment['chrom']}: "
-                f"{previous['start']}-{previous['end']} and "
-                f"{segment['start']}-{segment['end']}"
-            )
-        previous_by_chrom[segment["chrom"]] = segment
-
-    return segments
-
-
-def read_bins(
-    path: Path, sample_id: str, bin_size_bp: int | None
-) -> tuple[dict[str, list[int]], int, int]:
-    """Validate recorded bins and return usable-bin starts, width, and row count."""
-    bins_by_chrom = {}
-    log_r_column = f"{sample_id}.logR"
-    recorded = 0
-    with path.open(newline="", encoding="utf-8") as handle:
-        reader = csv.DictReader(handle, delimiter="\t")
-        if not {"chr", "start", "end", log_r_column}.issubset(reader.fieldnames or []):
-            fail(f"{path}: expected chr, start, end, and {log_r_column} bin columns")
-
-        for line_number, row in enumerate(reader, start=2):
-            chrom = (row["chr"] or "").strip()
-            start = parse_int(row["start"], "start", path, line_number)
-            end = parse_int(row["end"], "end", path, line_number)
-            if not chrom or start < 1 or end < start:
-                fail(f"{path}:{line_number}: invalid bin coordinates {chrom}:{start}-{end}")
-            width = end - start + 1
-            if bin_size_bp is None:
-                bin_size_bp = width
-            if width != bin_size_bp or (start - 1) % bin_size_bp:
-                fail(f"{path}:{line_number}: {chrom}:{start}-{end} is off the {bin_size_bp} bp bin grid")
-            value = row[log_r_column]
-            if value is None:
-                raise ValueError(f"{path}:{line_number}: missing {log_r_column} field")
-            try:
-                usable = value.strip() != "NA" and isfinite(float(value))
-            except ValueError as exc:
-                raise ValueError(f"{path}:{line_number}: invalid logR: {value!r}") from exc
-            bins_by_chrom.setdefault(chrom, []).append((start, usable))
-            recorded += 1
-
-    if not recorded or bin_size_bp is None:
-        raise ValueError(f"{path}: no bin records")
-
-    usable_starts = {}
-    for chrom, bins in bins_by_chrom.items():
-        bins.sort()
-        for previous, current in pairwise(bins):
-            if current[0] == previous[0]:
-                fail(f"{path}: duplicate bin start on {chrom}: {current[0]}")
-        usable_starts[chrom] = [start for start, usable in bins if usable]
-    return usable_starts, bin_size_bp, recorded
 
 
 def sample_segment_for_interval(
@@ -213,7 +49,7 @@ def write_patient_intervals(
     patient: str,
     sample_ids: list[str],
     segments_by_sample: dict[str, list[dict[str, Any]]],
-    usable_by_sample: dict[str, dict[str, list[int]]],
+    bins_by_sample: dict[str, dict[str, list[tuple[int, float]]]],
     bin_size_bp: int,
     output: Path,
 ) -> int:
@@ -221,7 +57,7 @@ def write_patient_intervals(
 
     For 1-based closed intervals, each segment contributes its start and
     end + 1 as split points. Adjacent split points define non-overlapping
-    shared intervals that can be compared across all four timepoints.
+    shared intervals that can be compared across the selected time points.
     """
     chroms = sorted(
         {segment["chrom"] for sample in sample_ids for segment in segments_by_sample[sample]},
@@ -252,7 +88,10 @@ def write_patient_intervals(
     for sample_id in sample_ids:
         fieldnames.append(f"{sample_id}.segment_status")
         fieldnames.extend(f"{sample_id}.{out_name}" for _, out_name in SAMPLE_FIELDS)
-        fieldnames.append(f"{sample_id}.interval_usable_bins")
+        fieldnames.extend([
+            f"{sample_id}.interval_usable_bins",
+            f"{sample_id}.interval_median_logR",
+        ])
 
     written = 0
     with output.open("w", newline="", encoding="utf-8") as handle:
@@ -260,7 +99,7 @@ def write_patient_intervals(
         writer.writeheader()
 
         for chrom in chroms:
-            # Use the union of boundaries from T0, T1, T2, and T3. This keeps
+            # Use the union of boundaries from all selected time points. This keeps
             # short edge intervals when segment boundaries differ.
             boundaries = set()
             for sample_id in sample_ids:
@@ -282,10 +121,12 @@ def write_patient_intervals(
                     "interval_num_mark": interval_length_bp // bin_size_bp,
                 }
                 for sample_id in sample_ids:
-                    usable_starts = usable_by_sample[sample_id].get(chrom, [])
-                    record[f"{sample_id}.interval_usable_bins"] = (
-                        bisect_left(usable_starts, right) - bisect_left(usable_starts, left)
-                    )
+                    usable_bins = bins_by_sample[sample_id].get(chrom, [])
+                    first_bin = bisect_left(usable_bins, left, key=itemgetter(0))
+                    after_last_bin = bisect_left(usable_bins, right, lo=first_bin, key=itemgetter(0))
+                    values = [log_r for _, log_r in usable_bins[first_bin:after_last_bin]]
+                    record[f"{sample_id}.interval_usable_bins"] = after_last_bin - first_bin
+                    record[f"{sample_id}.interval_median_logR"] = median(values) if values else "NA"
                     segments = segments_by_sample_chrom.get((sample_id, chrom), [])
                     starts = starts_by_sample_chrom.get((sample_id, chrom), [])
                     segment = sample_segment_for_interval(segments, starts, interval_start, interval_end)
@@ -303,123 +144,63 @@ def write_patient_intervals(
     return written
 
 
-def read_sample_sheet(path: Path) -> dict[str, list[str]]:
-    """Read patient and sample IDs in the desired time-point order."""
-    samples_by_patient = {}
-    seen = set()
-    time_points = set()
-    with path.open(newline="", encoding="utf-8") as handle:
-        reader = csv.DictReader(handle, delimiter="\t")
-        if not {"patient_id", "sample_id", "time_point"}.issubset(reader.fieldnames or []):
-            fail(f"{path}: expected patient_id, sample_id, and time_point columns")
-        for line_number, row in enumerate(reader, start=2):
-            patient, sample, time_point = (
-                (row[column] or "").strip() for column in ("patient_id", "sample_id", "time_point")
-            )
-            if any(not name or Path(name).name != name or name in {".", ".."} for name in (patient, sample)):
-                fail(f"{path}:{line_number}: invalid patient or sample ID")
-            if not time_point or sample in seen or (patient, time_point) in time_points:
-                fail(f"{path}:{line_number}: missing time point or duplicate sample or patient/time point")
-            seen.add(sample)
-            time_points.add((patient, time_point))
-            samples_by_patient.setdefault(patient, []).append(sample)
-    if not samples_by_patient:
-        fail(f"{path}: no samples")
-    for patient, samples in samples_by_patient.items():
-        if len(samples) < 2:
-            fail(f"{path}: {patient} needs at least two time points")
-    return samples_by_patient
-
-
 def main() -> int:
-    """Validate inputs or write one harmonized table per patient."""
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument(
-        "--input-dir",
-        type=Path,
-        required=True,
-        help="Directory containing the per-sample ichorCNA .seg.txt and .cna.seg files",
-    )
+    parser.add_argument("--input-dir", required=True, type=Path)
+    parser.add_argument("--output-dir", required=True, type=Path)
     parser.add_argument("--sample-sheet", type=Path, help="Optional longitudinal TSV in time-point order")
     parser.add_argument("--bin-size-bp", type=int, help="Expected bin width in bp (inferred if omitted)")
-    mode = parser.add_mutually_exclusive_group(required=True)
-    mode.add_argument(
-        "--output-dir",
-        type=Path,
-        help="Directory for the patient-level harmonized interval TSV files",
+    parser.add_argument(
+        "--validated-report", type=Path,
+        help="Read selection and bin width from Nextflow's input validation report",
     )
-    mode.add_argument("--validation-report", type=Path, help="Validate the inputs and write a JSON report")
     args = parser.parse_args()
+    if args.validated_report and (args.sample_sheet or args.bin_size_bp is not None):
+        parser.error("--validated-report supplies the sample selection and bin width")
 
     try:
-        bin_size_bp = args.bin_size_bp
-        if bin_size_bp is not None and bin_size_bp <= 0:
-            fail("--bin-size-bp must be positive")
-        samples_by_patient = read_sample_sheet(args.sample_sheet) if args.sample_sheet else SAMPLES_BY_PATIENT
-        segments_by_sample = {}
-        usable_by_sample = {}
-        sample_checks = []
-        for patient, sample_ids in samples_by_patient.items():
-            for sample_id in sample_ids:
-                path = args.input_dir / f"{sample_id}.seg.txt"
-                segments = read_segments(path, sample_id)
-                bin_path = args.input_dir / f"{sample_id}.cna.seg"
-                usable_bins, bin_size_bp, recorded = read_bins(bin_path, sample_id, bin_size_bp)
-                for segment in segments:
-                    if (segment["start"] - 1) % bin_size_bp or segment["end"] % bin_size_bp:
-                        fail(
-                            f"{path}: {segment['chrom']}:{segment['start']}-{segment['end']} "
-                            f"is off the {bin_size_bp} bp bin grid"
-                        )
-                segments_by_sample[sample_id] = segments
-                usable_by_sample[sample_id] = usable_bins
-                if args.validation_report:
-                    usable_count = sum(map(len, usable_bins.values()))
-                    sample_checks.append({
-                        "patient_id": patient,
-                        "sample_id": sample_id,
-                        "segment_file": path.name,
-                        "bin_file": bin_path.name,
-                        "segment_count": len(segments),
-                        "recorded_bins": recorded,
-                        "usable_bins": usable_count,
-                        "bins_without_finite_logR": recorded - usable_count,
-                    })
+        if args.validated_report:
+            report = json.loads(args.validated_report.read_text(encoding="utf-8"))
+            if not isinstance(report, dict) or report.get("status") != "passed":
+                raise ValueError(f"{args.validated_report}: expected a successful validation report")
+            width = report.get("bin_size_bp")
+            if not isinstance(width, int) or width <= 0 or not report.get("samples"):
+                raise ValueError(f"{args.validated_report}: missing a verified bin width or sample list")
+            tables = {}
+        else:
+            report, tables = validate_inputs(args.input_dir, args.sample_sheet, args.bin_size_bp, keep_tables=True)
 
-        if args.validation_report:
-            report = {
-                "status": "passed",
-                "bin_size_bp": bin_size_bp,
-                "bin_size_source": "provided" if args.bin_size_bp is not None else "inferred",
-                "usable_bin_definition": "A recorded bin with finite logR.",
-                "checks_passed": [
-                    "Input tables are readable, nonempty, and have the required columns.",
-                    "Sample IDs match the selected inputs.",
-                    "Coordinates use non-overlapping 1-based intervals on a common bin grid.",
-                ],
-                "warnings": [
-                    f"{sample['sample_id']}: no bins with finite logR"
-                    for sample in sample_checks if sample["usable_bins"] == 0
-                ],
-                "samples": sample_checks,
-            }
-            args.validation_report.parent.mkdir(parents=True, exist_ok=True)
-            args.validation_report.write_text(json.dumps(report, indent=2) + "\n", encoding="utf-8")
-            print(f"Validated {len(sample_checks)} samples. Wrote {args.validation_report}")
-            return 0
+        bin_size_bp = report["bin_size_bp"]
+        samples_by_patient = {}
+        for sample in report["samples"]:
+            samples_by_patient.setdefault(sample["patient_id"], []).append(sample["sample_id"])
 
-        assert bin_size_bp is not None
         args.output_dir.mkdir(parents=True, exist_ok=True)
         total = 0
-        # Each patient's longitudinal comparison is kept in its own TSV.
         for patient, sample_ids in samples_by_patient.items():
+            segments_by_sample = {}
+            bins_by_sample = {}
+            for sample_id in sample_ids:
+                if args.validated_report:
+                    _, segments, _, bins = read_sample_tables(args.input_dir, sample_id)
+                else:
+                    segments, bins = tables.pop(sample_id)
+                segments_by_sample[sample_id] = [segment for _, segment in segments]
+                bins_by_chrom = {}
+                for _, bin_record in bins:
+                    if bin_record.log_r is not None:
+                        bins_by_chrom.setdefault(bin_record.chrom, []).append((bin_record.start, bin_record.log_r))
+                for usable_bins in bins_by_chrom.values():
+                    usable_bins.sort()
+                bins_by_sample[sample_id] = bins_by_chrom
+
             output = args.output_dir / f"{patient}.harmonized_intervals.tsv"
-            total += write_patient_intervals(patient, sample_ids, segments_by_sample, usable_by_sample, bin_size_bp, output)
+            total += write_patient_intervals(patient, sample_ids, segments_by_sample, bins_by_sample, bin_size_bp, output)
             print(f"Wrote {output}")
 
-        print(f"Created harmonized intervals for {len(segments_by_sample)} samples ({total} intervals).")
+        print(f"Created harmonized intervals for {len(report['samples'])} samples ({total} intervals).")
         return 0
-    except (OSError, ValueError) as exc:
+    except (OSError, ValueError, TypeError, KeyError) as exc:
         print(f"ERROR: {exc}", file=sys.stderr)
         return 1
 
