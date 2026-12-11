@@ -35,6 +35,33 @@ Clone this repository and use its root as the working directory. The launcher, s
 
 Large FASTQ, SRA, BAM, and pipeline output files are excluded by .gitignore. The GitHub Actions workflow validates repository paths and consistency between the samplesheet and accession metadata; it does not download sequencing data or run the resource-intensive SAMURAI pipeline.
 
+## Compare existing ichorCNA results
+
+From the repository root, run the comparison-only workflow against the existing SAMURAI outputs.
+
+```bash
+nextflow run compare_segments.nf \
+    --input_dir samurai_output/ichorcna \
+    --bin_size_bp 500000 \
+    --outdir results \
+    -resume
+```
+
+The workflow writes one harmonized TSV per patient. `interval_num_mark` counts bin positions in
+the shared interval. Each sample's `interval_usable_bins` counts bins with finite `logR`.
+`source_num_mark` retains the original ichorCNA segment count.
+
+Preflight validation runs by default and writes `validation.json` to the output directory.
+It lists the checks passed, the bin width, and bin counts per sample. Use
+`--validate_inputs false` to skip that report. Keep Nextflow's cache and work directory to reuse
+the validation task with `-resume`.
+
+With no sample sheet, the workflow uses the eight pilot samples. For another cohort, supply
+`--sample_sheet` with a TSV containing `patient_id`, `sample_id`, and `time_point`.
+List each patient's samples in chronological order and name the ichorCNA files
+`<sample_id>.seg.txt` and `<sample_id>.cna.seg`. If `--bin_size_bp` is omitted, the script infers
+the width from the bin-level files and checks that the coordinates share a common grid.
+
 ## Data source
 
 Pasello et al. (2025), CATS/ML43257 study:
