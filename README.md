@@ -57,10 +57,16 @@ Each row retains the original and corrected ichorCNA calls and copy numbers, wit
 `segment_start`, `segment_end`, and `segment_num_mark` describing the source segment.
 The corrected calls are used for comparison. The interval median is a QC measurement.
 
-Nextflow requires successful input validation before comparing samples.
-The dedicated validator writes `validation.json` with the checks passed, the verified bin
-width, and counts for each sample. Keep Nextflow's cache and work directory to reuse the
-report with `-resume` when the validation inputs and code match.
+Nextflow validates the sample sheet at startup and runs one mandatory validation task and
+one comparison task per patient. Each patient has a report at
+`validation/<patient_id>/validation.json` under the output directory. The combined
+`validation.json` checks that all patients use the same bin width and summarizes the checks
+and counts from their reports.
+
+When adding a patient, rerun from the same launch directory with `-resume`. Nextflow reuses
+the validation and comparison tasks for patients whose inputs and task code are unchanged,
+and rebuilds the combined report. Keep `.nextflow/cache` and the `work/` directory so the
+cached tasks and their outputs remain available.
 
 With no sample sheet, the workflow uses the eight pilot samples. For another cohort, supply
 `--sample_sheet` with a TSV containing `patient_id`, `sample_id`, and `time_point`.

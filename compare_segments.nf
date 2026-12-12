@@ -8,36 +8,70 @@ params.sample_sheet = null
 params.bin_size_bp = null
 params.outdir = 'comparison_results'
 
+process READ_SAMPLE_SHEET {
+    input:
+    path sample_sheet, stageAs: 'longitudinal_samples.tsv'
+    path validator_script
+    path input_reader
+
+    output:
+    path 'samples.json'
+
+    script:
+    def samples = sample_sheet ? '--sample-sheet longitudinal_samples.tsv' : ''
+    """
+    python3 '${validator_script}' --list-samples ${samples} > samples.json
+    """
+}
+
 process VALIDATE_CNA_INPUTS {
-    publishDir params.outdir, mode: 'copy'
+    tag "$patient"
+    publishDir { "${params.outdir}/validation/${patient}" }, mode: 'copy'
 
     input:
-    path tables, stageAs: 'ichorcna/*'
-    path sample_sheet, stageAs: 'longitudinal_samples.tsv'
+    tuple val(patient), path(tables, stageAs: 'ichorcna/*'), val(samples_json)
     path validator_script
     path input_reader
     val bin_size_bp
 
     output:
+    tuple val(patient), path('validation.json')
+
+    script:
+    def width = bin_size_bp ? "--bin-size-bp '${bin_size_bp}'" : ''
+    """
+    python3 '${validator_script}' --input-dir ichorcna --validated-samples-stdin ${width} --validation-report validation.json <<'SAMPLES_JSON'
+    ${samples_json}
+    SAMPLES_JSON
+    """
+}
+
+process MERGE_VALIDATION_REPORTS {
+    publishDir params.outdir, mode: 'copy'
+
+    input:
+    path reports, stageAs: 'reports/validation??.json'
+    path validator_script
+    path input_reader
+
+    output:
     path 'validation.json'
 
     script:
-    def samples = sample_sheet ? "--sample-sheet '${sample_sheet[0]}'" : ''
-    def width = bin_size_bp ? "--bin-size-bp '${bin_size_bp}'" : ''
     """
-    python3 '${validator_script}' --input-dir ichorcna ${samples} ${width} --validation-report validation.json
+    python3 '${validator_script}' --merge-validation-reports reports/*.json --validation-report validation.json
     """
 }
 
 process COMPARE_LONGITUDINAL_SEGMENTS {
+    tag "$patient"
     publishDir params.outdir, mode: 'copy'
 
     input:
-    path tables, stageAs: 'ichorcna/*'
+    tuple val(patient), path(validation_report), path(tables, stageAs: 'ichorcna/*')
     path comparison_script
     path validator_script
     path input_reader
-    path validation_report
 
     output:
     path '*.harmonized_intervals.tsv'
@@ -56,15 +90,33 @@ workflow {
         error '--bin_size_bp must be a positive integer.'
     }
 
-    def tables = channel.fromPath(
-        ["${params.input_dir}/*.seg.txt", "${params.input_dir}/*.cna.seg"],
-        checkIfExists: true
-    ).collect(sort: true)
-    def sheet = channel.value(params.sample_sheet ? [file(params.sample_sheet, checkIfExists: true)] : [])
     def comparison = channel.value(file("${projectDir}/scripts/compare_longitudinal_segments.py"))
     def validator = channel.value(file("${projectDir}/scripts/validate_longitudinal_inputs.py"))
     def reader = channel.value(file("${projectDir}/scripts/ichorcna_inputs.py"))
     def width = channel.value(params.bin_size_bp == null ? '' : params.bin_size_bp.toString())
-    def report = VALIDATE_CNA_INPUTS(tables, sheet, validator, reader, width)
-    COMPARE_LONGITUDINAL_SEGMENTS(tables, comparison, validator, reader, report)
+    def sheet = channel.value(params.sample_sheet ? [file(params.sample_sheet, glob: false, checkIfExists: true)] : [])
+
+    def sample_rows = READ_SAMPLE_SHEET(sheet, validator, reader)
+    def patients = sample_rows.flatMap { rows ->
+        def samples_by_patient = new groovy.json.JsonSlurper().parseText(rows.text).groupBy { it.patient_id }
+        samples_by_patient.collect { patient, samples ->
+            def tables = samples.collectMany { sample ->
+                [
+                    file("${params.input_dir}/${sample.sample_id}.seg.txt", glob: false, checkIfExists: true),
+                    file("${params.input_dir}/${sample.sample_id}.cna.seg", glob: false, checkIfExists: true)
+                ]
+            }
+            tuple(patient, tables, groovy.json.JsonOutput.toJson(samples))
+        }
+    }
+
+    def validated = VALIDATE_CNA_INPUTS(patients, validator, reader, width)
+    def all_reports = validated.map { patient, report -> report }.collect(sort: true)
+    def cohort_report = MERGE_VALIDATION_REPORTS(all_reports, validator, reader)
+
+    // Check the cohort's bin width before comparing, while keeping the combined report out of patient task inputs.
+    def patient_inputs = validated.join(patients.map { patient, tables, samples_json -> tuple(patient, tables) })
+        .combine(cohort_report)
+        .map { patient, report, tables, summary -> tuple(patient, report, tables) }
+    COMPARE_LONGITUDINAL_SEGMENTS(patient_inputs, comparison, validator, reader)
 }

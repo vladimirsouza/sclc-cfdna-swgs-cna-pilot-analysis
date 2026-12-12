@@ -47,10 +47,22 @@ def validate_inputs(
     keep_tables: bool = False,
 ):
     """Check all inputs, optionally retaining parsed tables for a standalone run."""
+    return validate_sample_tables(
+        input_dir, validate_samples(sample_sheet), expected_bin_size_bp, keep_tables=keep_tables,
+    )
+
+
+def validate_sample_tables(
+    input_dir: Path,
+    samples: list[dict[str, str]],
+    expected_bin_size_bp: int | None,
+    *,
+    keep_tables: bool = False,
+):
+    """Check the ichorCNA tables for samples that passed sample-sheet validation."""
     bin_size_bp = expected_bin_size_bp
     if bin_size_bp is not None and bin_size_bp <= 0:
         raise ValueError("--bin-size-bp must be positive")
-    samples = validate_samples(sample_sheet)
     sample_reports = []
     tables = {}
     for sample in samples:
@@ -128,15 +140,45 @@ def validate_inputs(
     return report, tables
 
 
+def merge_validation_reports(paths: list[Path]) -> dict:
+    reports = [json.loads(path.read_text(encoding="utf-8")) for path in paths]
+    reports.sort(key=lambda report: report["samples"][0]["patient_id"])
+    widths = {report["samples"][0]["patient_id"]: report["bin_size_bp"] for report in reports}
+    if len(set(widths.values())) != 1:
+        details = ", ".join(f"{patient}={width} bp" for patient, width in widths.items())
+        raise ValueError(f"Patients use different bin widths: {details}")
+    return {
+        **reports[0],
+        "samples": [sample for report in reports for sample in report["samples"]],
+        "warnings": [warning for report in reports for warning in report["warnings"]],
+    }
+
+
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--input-dir", required=True, type=Path)
-    parser.add_argument("--sample-sheet", type=Path)
+    mode = parser.add_mutually_exclusive_group(required=True)
+    mode.add_argument("--input-dir", type=Path)
+    mode.add_argument("--list-samples", action="store_true", help="Validate the sheet and print its rows as JSON")
+    mode.add_argument("--merge-validation-reports", nargs="+", type=Path, metavar="REPORT")
+    selection = parser.add_mutually_exclusive_group()
+    selection.add_argument("--sample-sheet", type=Path)
+    selection.add_argument("--validated-samples-stdin", action="store_true", help=argparse.SUPPRESS)
     parser.add_argument("--bin-size-bp", type=int, help="Expected bin width in bp (inferred if omitted)")
-    parser.add_argument("--validation-report", required=True, type=Path)
+    parser.add_argument("--validation-report", type=Path)
     args = parser.parse_args()
+    if not args.list_samples and args.validation_report is None:
+        parser.error("--validation-report is required when validating or merging tables")
+
     try:
-        report, _ = validate_inputs(args.input_dir, args.sample_sheet, args.bin_size_bp)
+        if args.list_samples:
+            print(json.dumps(validate_samples(args.sample_sheet)))
+            return 0
+        if args.merge_validation_reports:
+            report = merge_validation_reports(args.merge_validation_reports)
+        elif args.validated_samples_stdin:
+            report, _ = validate_sample_tables(args.input_dir, json.load(sys.stdin), args.bin_size_bp)
+        else:
+            report, _ = validate_inputs(args.input_dir, args.sample_sheet, args.bin_size_bp)
         args.validation_report.parent.mkdir(parents=True, exist_ok=True)
         args.validation_report.write_text(json.dumps(report, indent=2) + "\n", encoding="utf-8")
         print(f"Validated {len(report['samples'])} samples. Wrote {args.validation_report}")
