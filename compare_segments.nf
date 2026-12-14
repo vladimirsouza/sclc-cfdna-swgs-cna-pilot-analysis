@@ -26,7 +26,8 @@ process READ_SAMPLE_SHEET {
 
 process VALIDATE_CNA_INPUTS {
     tag "$patient"
-    publishDir { "${params.outdir}/validation/${patient}" }, mode: 'copy'
+    publishDir "${params.outdir}/validation/per_patient", mode: 'copy',
+        saveAs: { "${patient}.validation.json" }
 
     input:
     tuple val(patient), path(tables, stageAs: 'ichorcna/*'), val(samples_json)
@@ -47,7 +48,8 @@ process VALIDATE_CNA_INPUTS {
 }
 
 process MERGE_VALIDATION_REPORTS {
-    publishDir params.outdir, mode: 'copy'
+    publishDir "${params.outdir}/validation", mode: 'copy',
+        saveAs: { 'cohort.validation.json' }
 
     input:
     path reports, stageAs: 'reports/validation??.json'

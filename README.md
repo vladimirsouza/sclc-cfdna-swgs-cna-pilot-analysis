@@ -59,9 +59,9 @@ The corrected calls are used for comparison. The interval median is a QC measure
 
 Nextflow validates the sample sheet at startup and runs one mandatory validation task and
 one comparison task per patient. Each patient has a report at
-`validation/<patient_id>/validation.json` under the output directory. The combined
-`validation.json` checks that all patients use the same bin width and summarizes the checks
-and counts from their reports.
+`validation/per_patient/<patient_id>.validation.json` under the output directory. The combined
+report at `validation/cohort.validation.json` checks that all patients use the same bin width
+and summarizes the checks and counts from their reports.
 
 When adding a patient, rerun from the same launch directory with `-resume`. Nextflow reuses
 the validation and comparison tasks for patients whose inputs and task code are unchanged,

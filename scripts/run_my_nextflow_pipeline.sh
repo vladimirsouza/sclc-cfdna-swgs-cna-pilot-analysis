@@ -7,5 +7,5 @@ nextflow run compare_segments.nf \
     --input_dir samurai_output/ichorcna \
     --sample_sheet metadata/longitudinal_samples.tsv \
     --bin_size_bp 500000 \
-    --outdir results/result_20261212_2027 \
+    --outdir results/result_20261213_2017 \
     -resume
