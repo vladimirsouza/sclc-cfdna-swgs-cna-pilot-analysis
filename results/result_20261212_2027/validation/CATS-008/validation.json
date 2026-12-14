@@ -1,0 +1,60 @@
+{
+  "status": "passed",
+  "bin_size_bp": 500000,
+  "bin_size_source": "provided",
+  "usable_bin_definition": "A recorded bin with finite logR.",
+  "checks_passed": [
+    "Sample IDs and patient/time-point pairs are unique.",
+    "Paired input tables are readable, nonempty, and have the required columns.",
+    "Sample IDs match the selected inputs.",
+    "Bins and segment boundaries align to a common 1-based grid.",
+    "Bins are unique and source segments do not overlap within each sample."
+  ],
+  "warnings": [],
+  "samples": [
+    {
+      "patient_id": "CATS-008",
+      "sample_id": "CATS-008_T0",
+      "time_point": "T0",
+      "segment_file": "CATS-008_T0.seg.txt",
+      "bin_file": "CATS-008_T0.cna.seg",
+      "segment_count": 52,
+      "recorded_bins": 5134,
+      "usable_bins": 5024,
+      "bins_without_finite_logR": 110
+    },
+    {
+      "patient_id": "CATS-008",
+      "sample_id": "CATS-008_T1",
+      "time_point": "T1",
+      "segment_file": "CATS-008_T1.seg.txt",
+      "bin_file": "CATS-008_T1.cna.seg",
+      "segment_count": 54,
+      "recorded_bins": 5134,
+      "usable_bins": 5024,
+      "bins_without_finite_logR": 110
+    },
+    {
+      "patient_id": "CATS-008",
+      "sample_id": "CATS-008_T2",
+      "time_point": "T2",
+      "segment_file": "CATS-008_T2.seg.txt",
+      "bin_file": "CATS-008_T2.cna.seg",
+      "segment_count": 54,
+      "recorded_bins": 5134,
+      "usable_bins": 5024,
+      "bins_without_finite_logR": 110
+    },
+    {
+      "patient_id": "CATS-008",
+      "sample_id": "CATS-008_T3",
+      "time_point": "T3",
+      "segment_file": "CATS-008_T3.seg.txt",
+      "bin_file": "CATS-008_T3.cna.seg",
+      "segment_count": 54,
+      "recorded_bins": 5134,
+      "usable_bins": 5024,
+      "bins_without_finite_logR": 110
+    }
+  ]
+}
