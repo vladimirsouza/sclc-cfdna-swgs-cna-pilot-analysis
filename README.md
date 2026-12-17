@@ -37,6 +37,8 @@ Large FASTQ, SRA, BAM, and pipeline output files are excluded by .gitignore. The
 
 ## Compare existing ichorCNA results
 
+The comparison workflow was tested with Nextflow 26.04.6, which uses DSL2 by default.
+
 From the repository root, run the comparison-only workflow against the existing SAMURAI outputs.
 
 ```bash

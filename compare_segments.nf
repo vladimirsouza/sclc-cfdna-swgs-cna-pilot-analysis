@@ -1,7 +1,6 @@
 /*
  * Compare existing SAMURAI/ichorCNA outputs by patient.
  */
-nextflow.enable.dsl = 2
 
 params.input_dir = null
 params.sample_sheet = null
