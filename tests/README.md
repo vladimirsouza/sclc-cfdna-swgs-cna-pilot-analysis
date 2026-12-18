@@ -6,57 +6,196 @@ The `.seg.txt` file describes source segments and the `.cna.seg` file gives
 bin-level logR. Both include only the columns used by the comparison workflow.
 All six samples are valid inputs.
 
-## How to check the expected tables
+## Reading the sketches
 
-The expected intervals, source segment assignments, usable counts and medians
-were specified by hand before running the comparison. Keep these references
-independent of the program under test.
+Each row follows one time point along a chromosome. Genomic coordinates
+are 1-based and inclusive. Each bin spans 500 kb. The numbers in the
+segment and interval sketches are **corrected copy numbers**. Split all
+rows wherever a segment begins or ends at any time point for that patient
+and chromosome. Each interval retains its covering segment's coordinates,
+marker count (`num.mark`, the segment length divided by the bin size),
+original and corrected calls, and copy numbers.
 
-Coordinates are 1-based and inclusive. Each bin spans 500,000 bp. Bin numbers
-restart at 1 on each chromosome. For bins a through b, the interval starts at
-(a − 1) × 500,000 + 1 and ends at b × 500,000. Its length is
-(b − a + 1) × 500,000 bp and its `interval_num_mark` is b − a + 1.
+The expected results were calculated by hand before running the comparison.
+Interval medians use only finite logR values. Intervals with none report `NA`.
 
-For each patient and chromosome, split wherever any time point starts or
-finishes a segment. Copy the full covering segment's coordinates, marker count,
-original call and corrected call into each resulting row. Count only finite
-logR values within the interval. For two values, average them. For one, use
-that value. With none, report zero usable bins and an `NA` median.
+## TEST001 — chr1
 
-Each table cell below gives **usable bin count / median logR**.
+T0 splits at 1 Mb, T1 at 1.5 Mb and T2 at 2.5 Mb. T3 has one segment.
+These boundaries give four intervals on chr1. Together with chr2, that
+gives [five expected rows](expected/TEST001.harmonized_intervals.tsv).
 
-## TEST001 — four time points and two chromosomes
+```text
+Original segments — corrected copy number
+         1 bp     500 kb     1 Mb     1.5 Mb     2 Mb     2.5 Mb     3 Mb
+          ┌───────────────────┬───────────────────────────────────────┐
+T0        │         2         │                   3                   │
+          ├───────────────────┴─────────┬─────────────────────────────┤
+T1        │              2              │              4              │
+          ├─────────────────────────────┴───────────────────┬─────────┤
+T2        │                        2                        │    1    │
+          ├─────────────────────────────────────────────────┴─────────┤
+T3        │                             3                             │
+          └───────────────────────────────────────────────────────────┘
 
-On chr1, T0 splits after bin 2, T1 after bin 3 and T2 after bin 5.
-T3 spans all six bins. Together these give four intervals. All samples
-have a single additional bin on chr2, giving [five expected rows](expected/TEST001.harmonized_intervals.tsv).
+Harmonized intervals — corrected copy number
+         1 bp     500 kb     1 Mb     1.5 Mb     2 Mb     2.5 Mb     3 Mb
+          ┌───────────────────┬─────────┬───────────────────┬─────────┐
+T0        │         2         │    3    │         3         │    3    │
+          ├───────────────────┼─────────┼───────────────────┼─────────┤
+T1        │         2         │    2    │         4         │    4    │
+          ├───────────────────┼─────────┼───────────────────┼─────────┤
+T2        │         2         │    2    │         2         │    1    │
+          ├───────────────────┼─────────┼───────────────────┼─────────┤
+T3        │         3         │    3    │         3         │    3    │
+          └───────────────────┴─────────┴───────────────────┴─────────┘
 
-| Chromosome | Bins | T0 | T1 | T2 | T3 |
-|---|---|---|---|---|---|
-| chr1 | 1–2 | 2 / 0 | 1 / 0 | 2 / −0.125 | 2 / 0.25 |
-| chr1 | 3 | 1 / 0.5 | 1 / 0 | 1 / 0 | 1 / 0.25 |
-| chr1 | 4–5 | 2 / 0.5 | 2 / 0.75 | 1 / 0.25 | 0 / NA |
-| chr1 | 6 | 1 / 0.5 | 1 / 0.75 | 1 / −0.5 | 1 / 0.25 |
-| chr2 | 1 | 1 / −0.5 | 1 / 0 | 1 / 0.5 | 1 / 0 |
+Original logR per 500 kb bin
+         1 bp     500 kb     1 Mb     1.5 Mb     2 Mb     2.5 Mb     3 Mb
+          ┌─────────┬─────────┬─────────┬─────────┬─────────┬─────────┐
+T0        │  -0.125 │  0.125  │   0.5   │   0.25  │   0.75  │   0.5   │
+          ├─────────┼─────────┼─────────┼─────────┼─────────┼─────────┤
+T1        │    0    │    NA   │    0    │   0.5   │    1    │   0.75  │
+          ├─────────┼─────────┼─────────┼─────────┼─────────┼─────────┤
+T2        │  -0.25  │    0    │    0    │   0.25  │   NaN   │   -0.5  │
+          ├─────────┼─────────┼─────────┼─────────┼─────────┼─────────┤
+T3        │  0.125  │  0.375  │   0.25  │    NA   │   Inf   │   0.25  │
+          └─────────┴─────────┴─────────┴─────────┴─────────┴─────────┘
 
-For chr1 bins 4–5 (1,500,001–2,500,000 bp), T1 has median
-(0.5 + 1) / 2 = 0.75. Its source covers bins 4–6, so the source marker
-count stays 3. Preserve both the original GAIN (3 copies) and corrected
-AMP (4 copies). At T2, exclude NaN. At T3, both NA and Inf are unusable,
-but the segment remains recorded.
+Expected median logR per interval
+         1 bp     500 kb     1 Mb     1.5 Mb     2 Mb     2.5 Mb     3 Mb
+          ┌───────────────────┬─────────┬───────────────────┬─────────┐
+T0        │        0.0        │   0.5   │        0.5        │   0.5   │
+          ├───────────────────┼─────────┼───────────────────┼─────────┤
+T1        │        0.0        │   0.0   │        0.75       │   0.75  │
+          ├───────────────────┼─────────┼───────────────────┼─────────┤
+T2        │       -0.125      │   0.0   │        0.25       │   -0.5  │
+          ├───────────────────┼─────────┼───────────────────┼─────────┤
+T3        │        0.25       │   0.25  │         NA        │   0.25  │
+          └───────────────────┴─────────┴───────────────────┴─────────┘
 
-## TEST002 — two time points and a gap
+Expected usable bins per interval
+         1 bp     500 kb     1 Mb     1.5 Mb     2 Mb     2.5 Mb     3 Mb
+          ┌───────────────────┬─────────┬───────────────────┬─────────┐
+T0        │         2         │    1    │         2         │    1    │
+          ├───────────────────┼─────────┼───────────────────┼─────────┤
+T1        │         1         │    1    │         2         │    1    │
+          ├───────────────────┼─────────┼───────────────────┼─────────┤
+T2        │         2         │    1    │         1         │    1    │
+          ├───────────────────┼─────────┼───────────────────┼─────────┤
+T3        │         2         │    1    │         0         │    1    │
+          └───────────────────┴─────────┴───────────────────┴─────────┘
+```
 
-T0 has segments only at chr1 bins 1 and 4. T1 spans bins 1–4.
-This gives [three expected rows](expected/TEST002.harmonized_intervals.tsv).
-TEST001's breakpoints have no effect on this patient.
+At 1,500,001–2,500,000 bp, the T1 source segment extends to 3 Mb,
+so its marker count stays 3 even
+though the interval contains two bins. The TSV retains the original
+GAIN (3 copies) and corrected AMP (4 copies).
 
-| Chromosome | Bins | T0 | T1 |
-|---|---|---|---|
-| chr1 | 1 | 1 / 0 | 1 / −0.25 |
-| chr1 | 2–3 | 1 / 0.125 | 2 / −0.25 |
-| chr1 | 4 | 1 / 0.5 | 1 / −0.25 |
+At T2, excluding NaN leaves 0.25. At T3, NA and Inf leave zero usable
+bins, but the segment still gives a corrected copy number of 3.
 
-For bins 2–3 (500,001–1,500,000 bp), T0 has `NO_SEGMENT_RECORD` and
-all seven source fields are `NA`. Bin 2 still contributes 0.125 to the
-interval median. T1 has median (−0.5 + 0) / 2 = −0.25.
+## TEST001 — chr2
+
+Each source segment covers one bin.
+
+```text
+Original and harmonized corrected copy number
+         1 bp     500 kb
+          ┌─────────┐
+T0        │    1    │
+          ├─────────┤
+T1        │    2    │
+          ├─────────┤
+T2        │    3    │
+          ├─────────┤
+T3        │    2    │
+          └─────────┘
+
+Bin logR and interval median
+         1 bp     500 kb
+          ┌─────────┐
+T0        │   -0.5  │
+          ├─────────┤
+T1        │    0    │
+          ├─────────┤
+T2        │   0.5   │
+          ├─────────┤
+T3        │    0    │
+          └─────────┘
+
+Expected usable bins per interval
+         1 bp     500 kb
+          ┌─────────┐
+T0        │    1    │
+          ├─────────┤
+T1        │    1    │
+          ├─────────┤
+T2        │    1    │
+          ├─────────┤
+T3        │    1    │
+          └─────────┘
+```
+
+## TEST002 — segment gaps on chr1 and chr2
+
+On both chromosomes, T0 lacks a segment from 500,001 to 1,500,000 bp.
+T1 spans the full 2 Mb. The T0 bin file contains two rows with `NA` logR
+in the chr1 gap and no rows in the chr2 gap.
+
+Only the original bin sketches differ. The other sketches apply to both
+chromosomes, with [three expected intervals each](expected/TEST002.harmonized_intervals.tsv).
+
+```text
+Original segments — corrected copy number
+         1 bp     500 kb     1 Mb     1.5 Mb     2 Mb
+          ┌─────────┬───────────────────┬─────────┐
+T0        │    2    │     No record     │    3    │
+          ├─────────┴───────────────────┴─────────┤
+T1        │                   1                   │
+          └───────────────────────────────────────┘
+
+Harmonized intervals — corrected copy number
+         1 bp     500 kb     1 Mb     1.5 Mb     2 Mb
+          ┌─────────┬───────────────────┬─────────┐
+T0        │    2    │         NA        │    3    │
+          ├─────────┼───────────────────┼─────────┤
+T1        │    1    │         1         │    1    │
+          └─────────┴───────────────────┴─────────┘
+
+Original logR per 500 kb bin — chr1
+         1 bp     500 kb     1 Mb     1.5 Mb     2 Mb
+          ┌─────────┬─────────┬─────────┬─────────┐
+T0        │    0    │    NA   │    NA   │   0.5   │
+          ├─────────┼─────────┼─────────┼─────────┤
+T1        │  -0.25  │   -0.5  │    0    │  -0.25  │
+          └─────────┴─────────┴─────────┴─────────┘
+
+Original logR per 500 kb bin — chr2
+         1 bp     500 kb     1 Mb     1.5 Mb     2 Mb
+          ┌─────────┬─────────┬─────────┬─────────┐
+T0        │    0    │ No row  │ No row  │   0.5   │
+          ├─────────┼─────────┼─────────┼─────────┤
+T1        │  -0.25  │   -0.5  │    0    │  -0.25  │
+          └─────────┴─────────┴─────────┴─────────┘
+
+Expected median logR per interval
+         1 bp     500 kb     1 Mb     1.5 Mb     2 Mb
+          ┌─────────┬───────────────────┬─────────┐
+T0        │   0.0   │         NA        │   0.5   │
+          ├─────────┼───────────────────┼─────────┤
+T1        │  -0.25  │       -0.25       │  -0.25  │
+          └─────────┴───────────────────┴─────────┘
+
+Expected usable bins per interval
+         1 bp     500 kb     1 Mb     1.5 Mb     2 Mb
+          ┌─────────┬───────────────────┬─────────┐
+T0        │    1    │         0         │    1    │
+          ├─────────┼───────────────────┼─────────┤
+T1        │    1    │         2         │    1    │
+          └─────────┴───────────────────┴─────────┘
+```
+
+Both T0 gaps have `NO_SEGMENT_RECORD`, zero usable bins and an `NA` median.
+Each gap spans two bin positions
+(`interval_num_mark = 2`), even when neither bin has a row.

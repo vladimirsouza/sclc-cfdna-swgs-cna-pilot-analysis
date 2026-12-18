@@ -1,3 +1,5 @@
 ID	chrom	start	end	num.mark	seg.median.logR	copy.number	call	Corrected_Copy_Number	Corrected_Call
 TEST002_T0	chr1	1	500000	1	0	2	NEUT	2	NEUT
 TEST002_T0	chr1	1500001	2000000	1	0.5	3	GAIN	3	GAIN
+TEST002_T0	chr2	1	500000	1	0	2	NEUT	2	NEUT
+TEST002_T0	chr2	1500001	2000000	1	0.5	3	GAIN	3	GAIN
