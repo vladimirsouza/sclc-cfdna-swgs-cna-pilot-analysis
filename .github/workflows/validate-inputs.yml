@@ -1,8 +1,26 @@
-name: Validate repository
+name: Validate SAMURAI inputs
 
 on:
   push:
+    paths:
+      - '.github/workflows/validate-inputs.yml'
+      - 'metadata/samplesheet.csv'
+      - 'metadata/SraRunTable.csv'
+      - 'data/SRR_Acc_List.txt'
+      - 'config/samurai.config'
+      - 'config/my_laptop.config'
+      - 'scripts/run_samurai.sh'
+      - 'scripts/validate_samurai_inputs.py'
   pull_request:
+    paths:
+      - '.github/workflows/validate-inputs.yml'
+      - 'metadata/samplesheet.csv'
+      - 'metadata/SraRunTable.csv'
+      - 'data/SRR_Acc_List.txt'
+      - 'config/samurai.config'
+      - 'config/my_laptop.config'
+      - 'scripts/run_samurai.sh'
+      - 'scripts/validate_samurai_inputs.py'
 
 permissions:
   contents: read
@@ -25,8 +43,5 @@ jobs:
           sudo apt-get update
           sudo apt-get install --yes shellcheck
 
-      - name: Lint Bash scripts
+      - name: Lint SAMURAI launcher
         run: shellcheck scripts/run_samurai.sh
-
-      - name: Check local Markdown links
-        run: python3 scripts/validate_docs.py

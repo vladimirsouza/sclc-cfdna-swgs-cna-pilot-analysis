@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Check SAMURAI launch-relative input paths and sample metadata consistency."""
 
+import argparse
 import csv
 import sys
 from pathlib import Path
@@ -20,6 +21,26 @@ def fail(message: str) -> None:
     print(f"ERROR: {message}", file=sys.stderr)
     sys.exit(1)
 
+
+def check_fastq(path: Path) -> None:
+    if not path.is_file():
+        fail(f"Missing or invalid FASTQ file: {path}")
+
+    try:
+        with path.open("rb") as handle:
+            if not handle.read(1):
+                fail(f"Empty FASTQ file: {path}")
+    except OSError as exc:
+        fail(f"Cannot read FASTQ file: {exc}")
+
+
+parser = argparse.ArgumentParser(description=__doc__)
+parser.add_argument(
+    "--check-fastq",
+    action="store_true",
+    help="Require each FASTQ path to point to a readable, nonempty regular file.",
+)
+args = parser.parse_args()
 
 missing = [path for path in REQUIRED_FILES if not (ROOT / path).is_file()]
 if missing:
@@ -67,6 +88,8 @@ for line_number, row in enumerate(rows, start=2):
     if not filename.endswith(suffix):
         fail(f"Samplesheet line {line_number} must use a .fastq.gz file: {fastq_value}")
     sample_accessions.append(filename[: -len(suffix)])
+    if args.check_fastq:
+        check_fastq(ROOT / repository_path)
 
 if len(sample_accessions) != len(set(sample_accessions)):
     fail("The samplesheet contains duplicate FASTQ accessions")
@@ -93,7 +116,6 @@ if sample_accession_set != set(listed_accessions):
 if sample_accession_set != set(run_table_accessions):
     fail("FASTQ accessions in the samplesheet do not match metadata/SraRunTable.csv")
 
-print(
-    f"Repository paths and metadata are consistent for {len(rows)} samples. "
-    "FASTQ files are intentionally excluded from Git and are not checked for existence."
-)
+print(f"Repository paths and metadata are consistent for {len(rows)} samples.")
+if args.check_fastq:
+    print("All FASTQ files are readable, nonempty regular files.")

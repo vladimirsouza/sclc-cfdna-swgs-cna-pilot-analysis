@@ -33,7 +33,17 @@ SAMURAI is retrieved by Nextflow from its upstream repository; its pipeline sour
 
 Clone this repository and use its root as the working directory. The launcher, samplesheet, and acquisition instructions resolve project paths from this repository root. Before running SAMURAI, download the FASTQ files into data/fastq/ as described in docs/data_acquisition.md. The expected analysis output is samurai_output/.
 
-Large FASTQ, SRA, BAM, and pipeline output files are excluded by .gitignore. The GitHub Actions workflow validates repository paths and consistency between the samplesheet and accession metadata; it does not download sequencing data or run the resource-intensive SAMURAI pipeline.
+Large FASTQ, SRA, BAM, and pipeline output files are excluded by .gitignore.
+Before each SAMURAI run, the launcher uses Python 3 to check required repository
+files, FASTQ path formats and accession consistency. The launcher passes
+`--check-fastq` to require each FASTQ file to exist and be a readable,
+nonempty regular file. It stops before launching Nextflow if validation fails.
+
+GitHub Actions runs the validator without `--check-fastq` and lints the launcher
+when a push or pull request changes SAMURAI metadata, configuration,
+the launcher, its validator
+or the validation workflow. A separate workflow checks local Markdown links
+on every push and pull request.
 
 ## Compare existing ichorCNA results
 

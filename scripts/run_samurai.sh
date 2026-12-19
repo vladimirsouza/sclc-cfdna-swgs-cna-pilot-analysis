@@ -3,6 +3,8 @@ set -euo pipefail
 
 PILOT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 
+python3 "${PILOT_DIR}/scripts/validate_samurai_inputs.py" --check-fastq
+
 mkdir -p "${PILOT_DIR}/pipeline_info"
 
 RUN_TIMESTAMP=$(date '+%Y-%m-%d_%H-%M-%S')
