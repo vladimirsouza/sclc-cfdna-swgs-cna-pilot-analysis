@@ -49,15 +49,49 @@ on every push and pull request.
 
 The comparison workflow was tested with Nextflow 26.04.6, which uses DSL2 by default.
 
-From the repository root, run the comparison-only workflow against the existing SAMURAI outputs.
+### Run with Docker
+
+Install Nextflow and Docker on the host and start Docker. From the repository
+root, build the local runtime image once, then run the comparison on existing
+ichorCNA outputs. Nextflow stages the Python scripts and input files at runtime.
 
 ```bash
-nextflow run compare_segments.nf \
+docker build --target runtime -t sclc-cna:runtime-1.0.0 .
+
+nextflow run compare_segments.nf -profile docker \
     --input_dir samurai_output/ichorcna \
+    --sample_sheet metadata/longitudinal_samples.tsv \
     --bin_size_bp 500000 \
     --outdir results \
     -resume
 ```
+
+For native execution, omit `-profile docker` and use Python 3.14.6 on the host
+to match the container. The comparison and validation scripts currently use
+only the Python standard library.
+
+### Run the Python tests
+
+The test image extends the runtime image with pytest and its dependencies.
+Run these commands from the repository root. The tests use synthetic data
+and write temporary files inside the container.
+
+```bash
+docker build --target test -t sclc-cna:test-1.0.0 .
+docker run --rm -v "$PWD:/project:ro" -w /project sclc-cna:test-1.0.0 \
+    python3 -m pytest -p no:cacheprovider -q tests
+```
+
+### Update dependencies
+
+The [Dockerfile](Dockerfile) pins the Python base image by digest and installs
+`procps` for Nextflow task metrics. Add shared dependencies to the runtime
+stage and pin test-only packages in [requirements-test.txt](requirements-test.txt).
+After runtime changes, bump both image tags here and the runtime tag in
+[nextflow.config](nextflow.config) so `-resume` uses the new environment.
+Rebuild both targets and rerun the tests.
+
+### Comparison outputs
 
 The workflow writes one harmonized TSV per patient. `interval_num_mark` counts bin positions in
 the shared interval. Each sample's `interval_usable_bins` counts bins with finite `logR`.
