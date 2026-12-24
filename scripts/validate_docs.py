@@ -22,11 +22,13 @@ for markdown_file in MARKDOWN_FILES:
         if target.startswith("<") and target.endswith(">"):
             target = target[1:-1]
 
+        # Check the file portion of local links, ignoring query strings and section anchors.
         parsed = urlsplit(target)
         if parsed.scheme or parsed.netloc or not parsed.path:
             continue
 
         local_target = unquote(parsed.path)
+        # Resolve symlinks and parent references before enforcing the repository boundary.
         resolved = (markdown_file.parent / local_target).resolve()
         try:
             resolved.relative_to(ROOT.resolve())

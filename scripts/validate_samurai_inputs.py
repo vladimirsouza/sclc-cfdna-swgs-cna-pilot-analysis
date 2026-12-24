@@ -27,6 +27,7 @@ def check_fastq(path: Path) -> None:
         fail(f"Missing or invalid FASTQ file: {path}")
 
     try:
+        # Read one compressed byte to check access and size. This does not validate gzip integrity.
         with path.open("rb") as handle:
             if not handle.read(1):
                 fail(f"Empty FASTQ file: {path}")
@@ -110,6 +111,7 @@ with run_table_path.open(newline="", encoding="utf-8") as handle:
 if len(run_table_accessions) != len(set(run_table_accessions)):
     fail("metadata/SraRunTable.csv contains duplicate Run accessions")
 
+# Compare accession membership regardless of row order. This does not verify sample assignments.
 sample_accession_set = set(sample_accessions)
 if sample_accession_set != set(listed_accessions):
     fail("FASTQ accessions in the samplesheet do not match data/SRR_Acc_List.txt")

@@ -18,6 +18,7 @@ TESTS = Path(__file__).resolve().parent
 
 @pytest.mark.parametrize("finite_bin", [False, True], ids=["pilot-gaps", "finite-logR-in-gap"])
 def test_segment_gaps(tmp_path, finite_bin):
+    # Isolate the finite-logR variant so it cannot change the shared synthetic inputs.
     inputs = shutil.copytree(TESTS / "data" / "ichorcna", tmp_path / "ichorcna")
     bins = inputs / "TEST002_T0.cna.seg"
     # Both gaps produce identical summaries, so also check the input distinction.
@@ -45,6 +46,7 @@ def test_segment_gaps(tmp_path, finite_bin):
     with (TESTS / "expected" / name).open() as handle:
         expected = list(csv.DictReader(handle, delimiter="\t"))
     if finite_bin:
+        # Only the usable count and median change. The segment must remain missing.
         gap = next(row for row in expected
                    if row["chrom"] == "chr1" and row["interval_start"] == "500001")
         gap["TEST002_T0.interval_usable_bins"] = "1"

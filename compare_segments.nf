@@ -7,6 +7,7 @@ params.sample_sheet = null
 params.bin_size_bp = null
 params.outdir = 'comparison_results'
 
+// Stage imported Python modules as explicit inputs so edits invalidate dependent tasks.
 process READ_SAMPLE_SHEET {
     input:
     path sample_sheet, stageAs: 'longitudinal_samples.tsv'
@@ -17,6 +18,7 @@ process READ_SAMPLE_SHEET {
     path 'samples.json'
 
     script:
+    // An empty file list selects the built-in pilot samples.
     def samples = sample_sheet ? '--sample-sheet longitudinal_samples.tsv' : ''
     """
     python3 '${validator_script}' --list-samples ${samples} > samples.json
@@ -51,6 +53,7 @@ process MERGE_VALIDATION_REPORTS {
         saveAs: { 'cohort.validation.json' }
 
     input:
+    // Each patient produces validation.json. Give the staged copies distinct names.
     path reports, stageAs: 'reports/validation??.json'
     path validator_script
     path input_reader
@@ -98,6 +101,7 @@ workflow {
     def sheet = channel.value(params.sample_sheet ? [file(params.sample_sheet, glob: false, checkIfExists: true)] : [])
 
     def sample_rows = READ_SAMPLE_SHEET(sheet, validator, reader)
+    // Group in sheet order so each patient retains the requested time-point order.
     def patients = sample_rows.flatMap { rows ->
         def samples_by_patient = new groovy.json.JsonSlurper().parseText(rows.text).groupBy { it.patient_id }
         samples_by_patient.collect { patient, samples ->
@@ -107,6 +111,7 @@ workflow {
                     file("${params.input_dir}/${sample.sample_id}.cna.seg", glob: false, checkIfExists: true)
                 ]
             }
+            // Pass only this patient's rows so adding a patient can reuse earlier validations.
             tuple(patient, tables, groovy.json.JsonOutput.toJson(samples))
         }
     }

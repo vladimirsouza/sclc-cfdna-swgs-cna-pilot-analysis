@@ -21,6 +21,7 @@ else:
     from ichorcna_inputs import read_sample_tables
     from validate_longitudinal_inputs import validate_inputs
 
+# Keep source segment attributes separate from statistics computed on smaller intervals.
 SAMPLE_FIELDS = (
     ("start", "segment_start"),
     ("end", "segment_end"),
@@ -36,6 +37,7 @@ def sample_segment_for_interval(
     segments: list[dict[str, Any]], starts: list[int], interval_start: int, interval_end: int
 ) -> dict[str, Any] | None:
     """Return the source segment covering the whole interval, if one exists."""
+    # For non-overlapping segments, only the last start at or before the interval can cover it.
     index = bisect_right(starts, interval_start) - 1
     if index < 0:
         return None
@@ -122,6 +124,7 @@ def write_patient_intervals(
                 }
                 for sample_id in sample_ids:
                     usable_bins = bins_by_sample[sample_id].get(chrom, [])
+                    # The right boundary belongs to the next interval. Only finite logR values are indexed.
                     first_bin = bisect_left(usable_bins, left, key=itemgetter(0))
                     after_last_bin = bisect_left(usable_bins, right, lo=first_bin, key=itemgetter(0))
                     values = [log_r for _, log_r in usable_bins[first_bin:after_last_bin]]
@@ -160,6 +163,7 @@ def main() -> int:
 
     try:
         if args.validated_report:
+            # Nextflow supplies the patient report after the cohort bin-width check succeeds.
             report = json.loads(args.validated_report.read_text(encoding="utf-8"))
             if not isinstance(report, dict) or report.get("status") != "passed":
                 raise ValueError(f"{args.validated_report}: expected a successful validation report")

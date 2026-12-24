@@ -1,6 +1,7 @@
 # Visualization of shared genomic intervals defined by segments from different time points in the same patient
 
 ## Input coordinates
+# Each y value represents a time point. Coordinates are in base pairs.
 d <- read.table(header = TRUE, text = "
 y horizonntal_line_left horizonntal_line_rihgt
 4 500001     96000000
@@ -32,6 +33,7 @@ y horizonntal_line_left horizonntal_line_rihgt
 
 ### Number the segments separately within each y row
 segment_number <- ave(seq_len(nrow(d)), d$y, FUN = seq_along)
+# Alternating colors distinguish adjacent segments and carry no copy-number information.
 segment_color <- c("#0072B2", "#D55E00")[1 + (segment_number - 1) %% 2]
 
 left <- d$horizonntal_line_left

@@ -21,10 +21,12 @@ def validate_samples(sample_sheet: Path | None) -> list[dict[str, str]]:
     for line_number, row in read_sample_sheet(sample_sheet):
         patient, sample, time_point = (row[key] for key in ("patient_id", "sample_id", "time_point"))
         location = f"{sample_sheet}:{line_number}" if sample_sheet else "pilot sample list"
+        # IDs become filenames and must each fit in a single path component.
         if any(not name or Path(name).name != name or name in {".", ".."} for name in (patient, sample)):
             raise ValueError(f"{location}: invalid patient or sample ID")
         if not time_point or time_point.casefold() in {"na", "none"}:
             raise ValueError(f"{location}: missing time point for {sample}")
+        # Sample IDs are unique across the cohort. Time points may recur across patients.
         if sample in seen or (patient, time_point) in time_points:
             raise ValueError(f"{location}: duplicate sample {sample} or time point {time_point} for {patient}")
         seen.add(sample)
@@ -79,6 +81,7 @@ def validate_sample_tables(
             chrom, start, end, log_r = bin_record
             if not chrom or start < 1 or end < start:
                 raise ValueError(f"{bin_path}:{line_number}: invalid bin coordinates {chrom}:{start}-{end}")
+            # Coordinates are 1-based and inclusive. Missing bins are allowed on the shared grid.
             width = end - start + 1
             if bin_size_bp is None:
                 bin_size_bp = width
@@ -90,6 +93,7 @@ def validate_sample_tables(
             if log_r is not None:
                 usable += 1
 
+        # Sorting makes adjacent comparisons sufficient to detect overlaps within each chromosome.
         segments.sort(key=lambda item: (item[1]["chrom"], item[1]["start"], item[1]["end"]))
         previous_end = {}
         for line_number, segment in segments:
@@ -142,7 +146,9 @@ def validate_sample_tables(
 
 def merge_validation_reports(paths: list[Path]) -> dict:
     reports = [json.loads(path.read_text(encoding="utf-8")) for path in paths]
+    # Patient tasks can finish in any order. Keep the cohort report deterministic.
     reports.sort(key=lambda report: report["samples"][0]["patient_id"])
+    # Each patient may have inferred a different width from its first bin.
     widths = {report["samples"][0]["patient_id"]: report["bin_size_bp"] for report in reports}
     if len(set(widths.values())) != 1:
         details = ", ".join(f"{patient}={width} bp" for patient, width in widths.items())
