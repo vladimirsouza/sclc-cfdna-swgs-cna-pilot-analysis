@@ -2,12 +2,33 @@
     "name": "SCLC cfDNA CNA Development",
     "image": "sclc-cna:test-1.0.0",
 
+    "features": {
+        "ghcr.io/devcontainers/features/git:1": {}
+    },
+
+    "mounts": [
+        "source=${localEnv:HOME}/.bashrc,target=/root/.bashrc,type=bind,readonly",
+        "source=${localEnv:HOME}/.codex/sessions,target=/root/.codex/sessions,type=bind"
+    ],
+
     "customizations": {
         "vscode": {
             "extensions": [
+                "charliermarsh.ruff",
+                "codezombiech.gitignore",
+                "editorconfig.editorconfig",
+                "esbenp.prettier-vscode",
+                "gruntfuggly.todo-tree",
+                "jebbs.markdown-extended",
+                "mechatroner.rainbow-csv",
+                "ms-python.debugpy",
                 "ms-python.python",
                 "ms-python.vscode-pylance",
-                "ms-python.debugpy"
+                "ms-python.vscode-python-envs",
+                "nextflow.nextflow",
+                "openai.chatgpt",
+                "redhat.vscode-yaml",
+                "shd101wyy.markdown-preview-enhanced"
             ],
             "settings": {
                 "python.defaultInterpreterPath": "/usr/local/bin/python3",
