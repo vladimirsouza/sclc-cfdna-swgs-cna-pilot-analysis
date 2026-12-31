@@ -1,14 +1,19 @@
 {
     "name": "SCLC cfDNA CNA Development",
-    "image": "sclc-cna:test-1.0.0",
+
+    "build": {
+        "dockerfile": "Dockerfile"
+    },
+
+    "remoteUser": "vscode",
+    "updateRemoteUserUID": true,
 
     "features": {
         "ghcr.io/devcontainers/features/git:1": {}
     },
 
     "mounts": [
-        "source=${localEnv:HOME}/.bashrc,target=/root/.bashrc,type=bind,readonly",
-        "source=${localEnv:HOME}/.codex/sessions,target=/root/.codex/sessions,type=bind"
+        "source=${localEnv:HOME}/.bashrc,target=/home/vscode/.bashrc,type=bind,readonly"
     ],
 
     "customizations": {
